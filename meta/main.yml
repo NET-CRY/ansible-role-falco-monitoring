@@ -22,7 +22,7 @@ galaxy_info:
     - name: SLES
       versions:
         - "15"
-    - name: openSUSE
+    - name: opensuse
       versions:
         - all
   galaxy_tags:

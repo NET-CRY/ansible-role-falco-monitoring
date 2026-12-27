@@ -31,9 +31,12 @@ jobs:
 
       - name: Run Ansible syntax check on test playbook
         run: |
-          mkdir -p /tmp/roles
-          ln -s "$GITHUB_WORKSPACE" /tmp/roles/falco_monitoring
-          ANSIBLE_ROLES_PATH=/tmp/roles ansible-playbook -i tests/inventory tests/test.yml --syntax-check
+          mkdir -p ~/.ansible/roles
+          ln -s "$GITHUB_WORKSPACE" ~/.ansible/roles/falco_monitoring
+          ansible-playbook -i tests/inventory tests/test.yml --syntax-check
+
+      - name: Run ansible-lint
+        run: ansible-lint
 
       - name: Run ansible-lint
         run: ansible-lint
