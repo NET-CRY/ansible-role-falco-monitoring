@@ -1,0 +1,4 @@
+---
+exclude_paths:
+  - template_falco_runtime.yaml
+  - template_falco_passive.yaml
