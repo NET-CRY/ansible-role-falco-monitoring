@@ -1,0 +1,17 @@
+{{ falco_events_file }} {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+{% if zabbix_user_check.ansible_facts.getent_passwd is defined %}
+    create 0640 root zabbix
+{% else %}
+    create 0600 root root
+{% endif %}
+    postrotate
+        systemctl kill -s USR1 falco-modern-bpf.service 2>/dev/null || systemctl kill -s USR1 falco.service 2>/dev/null || true
+    endscript
+}
+

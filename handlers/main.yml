@@ -1,0 +1,19 @@
+---
+- name: Restart falco
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - falco-modern-bpf
+    - falco
+  failed_when: false
+
+- name: Restart zabbix agent
+  ansible.builtin.service:
+    name: "{{ item }}"
+    state: restarted
+  loop:
+    - zabbix-agent
+    - zabbix-agent2
+  failed_when: false
+

@@ -1,0 +1,26 @@
+---
+- name: Ensure keyrings directory exists
+  ansible.builtin.file:
+    path: /usr/share/keyrings
+    state: directory
+    mode: '0755'
+
+- name: Download Falco GPG key
+  ansible.builtin.get_url:
+    url: https://falco.org/repo/falcosecurity-packages.asc
+    dest: /usr/share/keyrings/falco-archive-keyring.asc
+    mode: '0644'
+
+- name: Add Falco APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/usr/share/keyrings/falco-archive-keyring.asc] https://download.falco.org/packages/deb stable main"
+    state: present
+    filename: falcosecurity
+
+- name: Install Falco (non-interactive)
+  ansible.builtin.apt:
+    name: falco
+    state: present
+    update_cache: true
+  environment:
+    FALCO_FRONTEND: noninteractive

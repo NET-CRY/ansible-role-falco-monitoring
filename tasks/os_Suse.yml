@@ -1,0 +1,20 @@
+---
+- name: Import Falco GPG key (SUSE)
+  ansible.builtin.rpm_key:
+    state: present
+    key: https://falco.org/repo/falcosecurity-packages.asc
+
+- name: Add Falco Zypper repository (SUSE)
+  community.general.zypper_repository:
+    name: falcosecurity
+    repo: https://falco.org
+    auto_import_keys: true
+    state: present
+
+- name: Install Falco (SUSE/SLES)
+  community.general.zypper:
+    name: falco
+    state: present
+  environment:
+    FALCO_FRONTEND: noninteractive
+

@@ -1,0 +1,42 @@
+zabbix_export:
+  version: '7.0'
+  templates:
+    - uuid: c381095d6a6f49ee9fac3d05f01491ef
+      template: 'Linux Falco Runtime Security'
+      name: 'Linux Falco Runtime Security'
+      groups:
+        - name: 'Templates/Operating systems'
+      items:
+        - uuid: 65b1b35e959f456aace32618b40b6e22
+          name: 'Falco Security Events (JSON)'
+          type: ZABBIX_ACTIVE
+          key: 'log[/var/log/falco/events.json,,,,skip]'
+          delay: 5s
+          history: 30d
+          trends: '0'
+          value_type: LOG
+          description: 'Liest neue Sicherheitsvorfaelle aus dem Falco JSON-Log in Echtzeit'
+          triggers:
+            - uuid: e732cc5d41c645f985aa34c4975eeb94
+              expression: 'find(/Linux Falco Runtime Security/log[/var/log/falco/events.json,,,,skip],,"regexp","\"priority\":\"(Emergency|Alert|Critical)\"")=1'
+              recovery_mode: NONE
+              name: 'Falco Critical Security Alert: {{ITEM.VALUE}.regsub("\"output\":\"([^\"]+)\"", "\1")}'
+              priority: DISASTER
+              manual_close: 'YES'
+            - uuid: 49c2bf9a79374dd8af5178f2df418a5d
+              expression: 'find(/Linux Falco Runtime Security/log[/var/log/falco/events.json,,,,skip],,"regexp","\"priority\":\"(Error|Warning)\"")=1'
+              recovery_mode: NONE
+              name: 'Falco Warning: {{ITEM.VALUE}.regsub("\"output\":\"([^\"]+)\"", "\1")}'
+              priority: HIGH
+              manual_close: 'YES'
+        - uuid: e66d8e99807b4380a8df1b239b5aee97
+          name: 'Falco Service Status'
+          key: 'proc.num[falco]'
+          delay: 1m
+          history: 30d
+          value_type: UNSIGNED
+          triggers:
+            - uuid: 7ab042b6fddc41e4b82bb2133f9e303e
+              expression: 'last(/Linux Falco Runtime Security/proc.num[falco])=0'
+              name: 'Falco Runtime Security Dienst laeuft nicht'
+              priority: HIGH

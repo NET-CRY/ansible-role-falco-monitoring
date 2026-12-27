@@ -1,0 +1,48 @@
+---
+- name: Test falco_monitoring role
+  hosts: all
+  become: true
+
+  roles:
+    - role: falco_monitoring
+
+  post_tasks:
+    - name: Verify Falco service is running
+      ansible.builtin.service_facts:
+
+    - name: Assert that Falco service is active
+      ansible.builtin.assert:
+        that:
+          - >-
+            (ansible_facts.services['falco-modern-bpf.service'].state | default('')) == 'running' or
+            (ansible_facts.services['falco.service'].state | default('')) == 'running'
+        fail_msg: "Weder falco-modern-bpf.service noch falco.service läuft!"
+        success_msg: "Falco Dienst läuft erfolgreich."
+
+    - name: Trigger harmless test event (read /etc/shadow)
+      ansible.builtin.command: cat /etc/shadow
+      changed_when: false
+
+    - name: Wait briefly for Falco to flush event to JSON log
+      ansible.builtin.pause:
+        seconds: 2
+
+    - name: Check if Falco events.json exists and is non-empty
+      ansible.builtin.stat:
+        path: "{{ falco_events_file | default('/var/log/falco/events.json') }}"
+      register: falco_log_stat
+
+    - name: Assert that events.json was created and contains data
+      ansible.builtin.assert:
+        that:
+          - falco_log_stat.stat.exists
+          - falco_log_stat.stat.size > 0
+        fail_msg: "Die Datei {{ falco_events_file | default('/var/log/falco/events.json') }} wurde nicht erstellt oder ist leer!"
+        success_msg: "Falco JSON-Logging funktioniert ({{ falco_log_stat.stat.size }} Bytes)."
+
+    - name: Verify Zabbix Agent 2 passive key (if passive mode is active)
+      ansible.builtin.command: zabbix_agent2 -t security.falco.events
+      register: zabbix_passive_check
+      when: (falco_zabbix_mode | default('active')) == 'passive'
+      changed_when: false
+      failed_when: zabbix_passive_check.rc != 0

@@ -1,0 +1,17 @@
+---
+- name: Add Falco YUM/DNF repository
+  ansible.builtin.yum_repository:
+    name: falcosecurity
+    description: Falco Security Repository
+    baseurl: https://falco.org
+    gpgcheck: true
+    repo_gpgcheck: false
+    gpgkey: https://falco.org/repo/falcosecurity-packages.asc
+    enabled: true
+
+- name: Install Falco (RedHat/RHEL-Clones)
+  ansible.builtin.dnf:
+    name: falco
+    state: present
+  environment:
+    FALCO_FRONTEND: noninteractive

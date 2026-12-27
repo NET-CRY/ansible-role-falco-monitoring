@@ -1,0 +1,16 @@
+---
+# zabbix-Modus: "active" (Standard, empfohlen) oder "passive" (für Server ohne Port 10051 Zugriff)
+falco_zabbix_mode: "active"
+
+# Pfad zur JSON-Event-Datei für Zabbix
+falco_log_dir: "/var/log/falco"
+falco_events_file: "{{ falco_log_dir }}/events.json"
+
+# Engine-Typ: modern_ebpf benötigt keine Kernel-Header (ab Kernel 5.8+)
+falco_engine_kind: "modern_ebpf"
+
+# Minimale Schweregrad-Stufe für Logs (emergency, alert, critical, error, warning, notice, info, debug)
+falco_min_priority: "warning"
+
+# Optional: Eigene Ausnahmen/Regeln für bestimmte Hosts (in host_vars überschreibbar)
+falco_custom_rules: ""
