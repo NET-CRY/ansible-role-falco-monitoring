@@ -16,4 +16,3 @@
     - zabbix-agent
     - zabbix-agent2
   failed_when: false
-
