@@ -17,4 +17,3 @@
     state: present
   environment:
     FALCO_FRONTEND: noninteractive
-
