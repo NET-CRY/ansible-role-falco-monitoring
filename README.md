@@ -1,5 +1,7 @@
 # Ansible Role: `falco_monitoring`
 
+![Ansible Lint](https://github.com/NET-CRY/ansible-role-falco-monitoring/actions/workflows/lint.yml/badge.svg)
+
 Installs and configures **Falco** (Cloud-Native Runtime Security via `modern_ebpf`) for real-time detection of rootkits, tampered system binaries, and suspicious system calls (syscalls)—optimized for seamless integration with **Zabbix** (Zabbix Agent 1 & Zabbix Agent 2).
 
 ## Key Features
