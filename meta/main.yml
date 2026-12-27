@@ -1,6 +1,8 @@
 ---
 galaxy_info:
-  author: Your Name / Team
+  role_name: falco_monitoring
+  namespace: allcom01
+  author: net-cry
   description: Deploy and configure Falco Runtime Security with Zabbix integration (Active & Passive)
   license: MIT
   min_ansible_version: "2.14"
@@ -32,3 +34,4 @@ galaxy_info:
     - rootkit
 
 dependencies: []
+
