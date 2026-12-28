@@ -2,9 +2,53 @@
 # --- 1. OS-spezifische Installation ---
 - name: Include OS-specific Falco installation
   ansible.builtin.include_tasks: "os_{{ ansible_os_family }}.yml"
-  when: ansible_os_family in ['Debian', 'RedHat', 'Suse']
+  when: ansible_os_family in ['Debian', 'RedHat', 'Suse','grommunio']
 
-# --- 2. Verzeichnisse & Falco Konfiguration ---
+- name: Gather service facts to detect installed Zabbix agent
+  ansible.builtin.service_facts:
+
+- name: Check if Zabbix system user exists
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ falco_zabbix_user }}"
+  register: _zabbix_user_entry
+  failed_when: false
+
+- name: Detect active Zabbix agent service name
+  ansible.builtin.set_fact:
+    _detected_zabbix_service: >-
+      {%- if falco_zabbix_service != 'auto' -%}
+        {{ falco_zabbix_service }}
+      {%- elif 'zabbix-agent2.service' in ansible_facts.services -%}
+        zabbix-agent2
+      {%- elif 'zabbix-agent.service' in ansible_facts.services -%}
+        zabbix-agent
+      {%- elif 'zabbix-agentd.service' in ansible_facts.services -%}
+        zabbix-agentd
+      {%- elif 'zabbix_agentd.service' in ansible_facts.services -%}
+        zabbix_agentd
+      {%- else -%}
+        none
+      {%- endif -%}
+
+- name: Detect Zabbix agent configuration include directory
+  ansible.builtin.set_fact:
+    _detected_zabbix_conf_dir: >-
+      {%- if falco_zabbix_conf_dir != 'auto' -%}
+        {{ falco_zabbix_conf_dir }}
+      {%- elif _detected_zabbix_service == 'zabbix-agent2' -%}
+        /etc/zabbix/zabbix_agent2.d
+      {%- else -%}
+        /etc/zabbix/zabbix_agentd.d
+      {%- endif -%}
+
+- name: Display detected Zabbix configuration
+  ansible.builtin.debug:
+    msg: >-
+      Zabbix user '{{ falco_zabbix_user }}' present: {{ _zabbix_user_entry is succeeded }} |
+      Service: {{ _detected_zabbix_service }} |
+      Config dir: {{ _detected_zabbix_conf_dir }}
+
 - name: Ensure Falco log directory exists
   ansible.builtin.file:
     path: "{{ falco_log_dir }}"
@@ -40,117 +84,69 @@
   when: falco_custom_rules | length > 0
   notify: Restart falco
 
-# --- 3. Zabbix-User prüfen & Leserechte (ACLs) setzen ---
-- name: Check if zabbix user exists on the system
-  ansible.builtin.getent:
-    database: passwd
-    key: zabbix
-  register: zabbix_user_check
-  failed_when: false
-
-- name: Install acl package for setfacl support
+- name: Ensure ACL package is installed for Zabbix log permissions
   ansible.builtin.package:
     name: acl
     state: present
-  when: zabbix_user_check.ansible_facts.getent_passwd is defined
+  when: _zabbix_user_entry is succeeded
+
+- name: Grant Zabbix user read/execute permissions on Falco log directory via ACL
+  ansible.posix.acl:
+    path: "{{ falco_log_dir }}"
+    entity: "{{ falco_zabbix_user }}"
+    etype: user
+    permissions: rx
+    state: present
+  when: _zabbix_user_entry is succeeded
 
 - name: Grant zabbix user read access to existing Falco logs via ACL
-  ansible.builtin.command: "setfacl -R -m u:zabbix:rx {{ falco_log_dir }}"
-  when: zabbix_user_check.ansible_facts.getent_passwd is defined
+  ansible.builtin.command: "setfacl -R -m u:{{ falco_zabbix_user }}:rx {{ falco_log_dir }}"
+  when:
+    - _zabbix_user_entry is succeeded
+    - falco_events_file is file
   changed_when: false
 
 - name: Set default ACL for future Falco logs
-  ansible.builtin.command: "setfacl -d -m u:zabbix:r {{ falco_log_dir }}"
-  when: zabbix_user_check.ansible_facts.getent_passwd is defined
+  ansible.builtin.command: "setfacl -d -m u:{{ falco_zabbix_user }}:r {{ falco_log_dir }}"
+  when:
+    - _zabbix_user_entry is succeeded
+    - falco_events_file is file
   changed_when: false
 
-- name: Configure logrotate for Falco JSON events
+
+- name: Deploy passive Zabbix check script
   ansible.builtin.template:
-    src: logrotate_falco.j2
-    dest: /etc/logrotate.d/falco
+    src: check_falco_passive.sh.j2
+    dest: /usr/local/bin/check_falco_passive.sh
+    owner: root
+    group: "{{ falco_zabbix_group }}"
+    mode: "0750"
+  when:
+    - falco_zabbix_mode == "passive"
+    - _zabbix_user_entry is succeeded
+    - _detected_zabbix_service != "none"
+
+- name: Ensure Zabbix agent include directory exists
+  ansible.builtin.file:
+    path: "{{ _detected_zabbix_conf_dir }}"
+    state: directory
     owner: root
     group: root
-    mode: '0644'
-
-# --- 4. Zabbix Agent Konfiguration (Active vs. Passive) ---
-- name: Check for Zabbix Agent 1 config directory
-  ansible.builtin.stat:
-    path: /etc/zabbix/zabbix_agentd.d
-  register: zabbix_agent1_dir
-
-- name: Check for Zabbix Agent 2 config directory
-  ansible.builtin.stat:
-    path: /etc/zabbix/zabbix_agent2.d
-  register: zabbix_agent2_dir
-
-# Block A: Passiver Modus (Skript + UserParameter anlegen)
-- name: Configure Zabbix Passive Mode
+    mode: "0755"
   when:
-    - zabbix_user_check.ansible_facts.getent_passwd is defined
     - falco_zabbix_mode == "passive"
-  block:
-    - name: Deploy passive Falco log reader script for Zabbix
-      ansible.builtin.template:
-        src: check_falco_passive.sh.j2
-        dest: /usr/local/bin/check_falco_passive.sh
-        owner: root
-        group: root
-        mode: '0755'
+    - _detected_zabbix_service != "none"
 
-    - name: Deploy Zabbix Agent 1 passive Falco UserParameter
-      ansible.builtin.copy:
-        src: zabbix_falco_passive.conf
-        dest: /etc/zabbix/zabbix_agentd.d/falco.conf
-        owner: root
-        group: root
-        mode: '0644'
-      when: zabbix_agent1_dir.stat.exists
-      notify: Restart zabbix agent
-
-    - name: Deploy Zabbix Agent 2 passive Falco UserParameter
-      ansible.builtin.copy:
-        src: zabbix_falco_passive.conf
-        dest: /etc/zabbix/zabbix_agent2.d/falco.conf
-        owner: root
-        group: root
-        mode: '0644'
-      when: zabbix_agent2_dir.stat.exists
-      notify: Restart zabbix agent
-
-
-# Block B: Aktiver Modus (Eventuelle Reste vom passiven Modus sauber aufräumen)
-- name: Cleanup Passive Mode artifacts when running in Active Mode
-  when: falco_zabbix_mode == "active"
-  block:
-    - name: Remove passive Falco reader script and offset file
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /usr/local/bin/check_falco_passive.sh
-        - /var/tmp/zabbix_falco.offset
-
-    - name: Remove passive Falco UserParameter configs
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: absent
-      loop:
-        - /etc/zabbix/zabbix_agentd.d/falco.conf
-        - /etc/zabbix/zabbix_agent2.d/falco.conf
-      notify: Restart zabbix agent
-
-# --- 5. Falco Dienst starten ---
-- name: Enable and start Falco modern-bpf service
-  ansible.builtin.service:
-    name: falco-modern-bpf
-    state: started
-    enabled: true
-  failed_when: false
-  register: falco_modern_svc
-
-- name: Fallback to standard falco service if falco-modern-bpf unit name differs
-  ansible.builtin.service:
-    name: falco
-    state: started
-    enabled: true
-  when: falco_modern_svc.failed | default(false)
+- name: Configure Zabbix UserParameter for passive mode
+  ansible.builtin.copy:
+    dest: "{{ _detected_zabbix_conf_dir }}/falco.conf"
+    content: |
+      # Managed by Ansible role falco_monitoring
+      UserParameter=security.falco.events,/usr/local/bin/check_falco_passive.sh
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Zabbix Agent
+  when:
+    - falco_zabbix_mode == "passive"
+    - _detected_zabbix_service != "none"

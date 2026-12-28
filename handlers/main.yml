@@ -8,11 +8,11 @@
     - falco
   failed_when: false
 
-- name: Restart zabbix agent
+- name: Restart Zabbix Agent
   ansible.builtin.service:
-    name: "{{ item }}"
+    name: "{{ _detected_zabbix_service }}"
     state: restarted
-  loop:
-    - zabbix-agent
-    - zabbix-agent2
+  when:
+    - _detected_zabbix_service is defined
+    - _detected_zabbix_service != "none"
   failed_when: false

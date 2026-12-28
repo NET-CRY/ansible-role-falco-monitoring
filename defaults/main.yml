@@ -1,7 +1,4 @@
 ---
-# zabbix-Modus: "active" (Standard, empfohlen) oder "passive" (für Server ohne Port 10051 Zugriff)
-falco_zabbix_mode: "active"
-
 # Pfad zur JSON-Event-Datei für Zabbix
 falco_log_dir: "/var/log/falco"
 falco_events_file: "{{ falco_log_dir }}/events.json"
@@ -14,3 +11,15 @@ falco_min_priority: "warning"
 
 # Optional: Eigene Ausnahmen/Regeln für bestimmte Hosts (in host_vars überschreibbar)
 falco_custom_rules: ""
+
+# Zabbix Integration Settings
+falco_zabbix_mode: "active"
+falco_zabbix_user: "zabbix"
+falco_zabbix_group: "zabbix"
+
+# "auto" erkennt automatisch zabbix-agent2, zabbix-agent oder zabbix-agentd (z. B. SUSE)
+# Kann pro Host überschrieben werden (z. B. "zabbix-agent2", "zabbix-agent", "zabbix-agentd")
+falco_zabbix_service: "auto"
+
+# Optionaler Override für den Include-Pfad ("auto" wählt zabbix_agent2.d oder zabbix_agentd.d)
+falco_zabbix_conf_dir: "auto"

@@ -5,17 +5,15 @@
     state: directory
     mode: '0755'
 
-- name: Download Falco GPG key
-  ansible.builtin.get_url:
-    url: https://falco.org/repo/falcosecurity-packages.asc
-    dest: /usr/share/keyrings/falco-archive-keyring.asc
-    mode: '0644'
-
 - name: Add Falco APT repository
-  ansible.builtin.apt_repository:
-    repo: "deb [signed-by=/usr/share/keyrings/falco-archive-keyring.asc] https://download.falco.org/packages/deb stable main"
+  ansible.builtin.deb822_repository:
+    name: falcosecurity
+    types: deb
+    uris: https://download.falco.org/packages/deb
+    suites: stable
+    components: main
+    signed_by: /usr/share/keyrings/falco-archive-keyring.asc
     state: present
-    filename: falcosecurity
 
 - name: Install Falco (non-interactive)
   ansible.builtin.apt:
