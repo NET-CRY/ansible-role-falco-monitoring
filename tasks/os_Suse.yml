@@ -7,7 +7,7 @@
 - name: Add Falco Zypper repository (SUSE)
   community.general.zypper_repository:
     name: falcosecurity
-    repo:  https://download.falco.org/packages/rpm
+    repo: https://download.falco.org/packages/rpm
     auto_import_keys: true
     state: present
 
