@@ -112,6 +112,22 @@ cat /etc/shadow > /dev/null
    `Falco Warning: ... Sensitive file opened for reading by non-trusted program | file=/etc/shadow ...`
 3. **Close the test alert:** Click on the problem in Zabbix, select **Update**, check **Close problem**, and confirm.
 
+## Generating Rule Exceptions (`gen-falco-exception.sh`)
+
+To eliminate recurring false positives (e.g., from backup agents, compliance scanners like Mondoo, or local management tools), this role installs `jq` and deploys `/usr/local/bin/gen-falco-exception.sh` on every managed host.
+
+The script parses `/var/log/falco/events.json`, deduplicates matching `Read sensitive file untrusted` events (separating host processes from container process trees), and generates valid Falco exception rules:
+
+```bash
+# Preview raw Falco exception YAML on the target host
+gen-falco-exception.sh
+
+# Output directly formatted for Ansible host_vars / group_vars
+gen-falco-exception.sh --ansible
+```
+
+Copy the generated `falco_custom_rules` block into your host's `host_vars/<hostname>.yml` and re-run the playbook. Before restarting the service, the role automatically validates the complete rule set using `falco -c /etc/falco/falco.yaml --dry-run`.
+
 ---
 
 ## Automated Tests

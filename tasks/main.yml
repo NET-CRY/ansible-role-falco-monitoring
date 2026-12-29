@@ -72,6 +72,7 @@
     owner: root
     group: root
     mode: '0644'
+    validate: "falco -c /etc/falco/falco.yaml --dry-run -r %s"
   notify: Restart falco
 
 - name: Deploy custom Falco rules/overrides if defined
@@ -150,3 +151,16 @@
   when:
     - falco_zabbix_mode == "passive"
     - _detected_zabbix_service != "none"
+
+- name: Install jq for Falco exception helper script
+  ansible.builtin.package:
+    name: jq
+    state: present
+
+- name: Deploy Falco rule exception generator script
+  ansible.builtin.copy:
+    src: gen-falco-exception.sh
+    dest: /usr/local/bin/gen-falco-exception.sh
+    owner: root
+    group: root
+    mode: "0755"
